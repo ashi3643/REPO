@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { getTasks, getLogs, addTask as dbAddTask, addLog as dbAddLog, Task, ActionLog } from '../db';
-import { extractTaskFromText } from '../services/geminiService';
+import { extractTaskFromText, processUnifiedCommand } from '../services/geminiService';
 import { sendLocalNotification } from '../services/notificationService';
 import { sleepTracker, SleepMetrics } from '../services/sleepTrackingService';
 
@@ -9,13 +9,14 @@ interface AppState {
   logs: ActionLog[];
   sleepMetrics: SleepMetrics | null;
   medLoopActive: boolean;
-  addChatTask: (text: string) => Promise<void>;
+  executeCommand: (text: string) => Promise<{ type: 'task' | 'query'; response?: string }>;
   logAction: (taskId: string, action: 'Skip' | 'Done' | 'Snooze', details?: string, responseTime?: number) => Promise<void>;
   simulateMedLoop: () => void;
   dismissMedLoop: () => void;
   toggleSleepTracking: () => Promise<void>;
   isTrackingSleep: boolean;
   error: string | null;
+  warning: string | null;
   isDarkMode: boolean;
   toggleDarkMode: () => void;
 }
@@ -29,8 +30,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isTrackingSleep, setIsTrackingSleep] = useState(false);
   const [medLoopActive, setMedLoopActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
-    // Check localStorage or system preference on load
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('lifeos-theme');
       if (saved) return saved === 'dark';
@@ -40,7 +41,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   });
 
   useEffect(() => {
-    // Sync to html class and local storage
     if (isDarkMode) {
       document.documentElement.classList.add('dark');
       document.body.style.backgroundColor = '#0f172a';
@@ -60,8 +60,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const _logs = await getLogs();
       setTasks(_tasks);
       setLogs(_logs);
+      setError(null);
     } catch (e: any) {
-      setError(e.message);
+      console.warn("Backend unavailable, using stale or local data:", e.message);
+      setError("Backend connection lost. Data may not persist.");
     }
   };
 
@@ -69,17 +71,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     refreshData();
   }, []);
 
-  const addChatTask = async (text: string) => {
+  const executeCommand = async (text: string): Promise<{ type: 'task' | 'query'; response?: string }> => {
     try {
       setError(null);
-      const extracted = await extractTaskFromText(text);
-      for (const t of extracted) {
-        await dbAddTask(t);
+      setWarning(null);
+      const result = await processUnifiedCommand(text, logs, tasks);
+      
+      if (result.type === 'task' && result.taskData) {
+        if (result.taskData.warning) setWarning(result.taskData.warning);
+        for (const t of result.taskData.tasks) {
+          await dbAddTask(t);
+        }
+        await refreshData();
+        return { type: 'task' };
+      } else {
+        return { type: 'query', response: result.queryResponse };
       }
-      await refreshData();
     } catch (e: any) {
       console.error(e);
-      setError(e.message || "Failed to extract tasks");
+      if (e.message?.indexOf('Quota') !== -1) {
+        setWarning("Gemini AI is currently throttled. Added as a basic task.");
+        const extraction = await extractTaskFromText(text);
+        for (const t of extraction.tasks) await dbAddTask(t);
+        await refreshData();
+        return { type: 'task' };
+      } else {
+        setError(e.message || "Failed to process command");
+        throw e;
+      }
     }
   };
 
@@ -100,17 +119,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const toggleSleepTracking = async () => {
     if (isTrackingSleep) {
-      // Stop Tracking
       const metrics = sleepTracker.stop();
       setSleepMetrics(metrics);
       setIsTrackingSleep(false);
       logAction('sleep-track', 'Done', `Advanced Sleep Logged: Score ${metrics.score}`);
     } else {
-      // Start Tracking
       setIsTrackingSleep(true);
       await sleepTracker.start();
     }
   };
+
+  useEffect(() => {
+    if (warning) {
+      const timer = setTimeout(() => setWarning(null), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [warning]);
 
   return (
     <AppContext.Provider
@@ -119,13 +143,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         logs,
         sleepMetrics,
         medLoopActive,
-        addChatTask,
+        executeCommand,
         logAction,
         simulateMedLoop,
         dismissMedLoop,
         toggleSleepTracking,
         isTrackingSleep,
         error,
+        warning,
         isDarkMode,
         toggleDarkMode
       }}

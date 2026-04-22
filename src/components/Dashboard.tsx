@@ -5,6 +5,7 @@ import { getLearningLoopSuggestion } from '../services/geminiService';
 import { Brain, CheckCircle2, Circle, Clock, Moon, Settings, Zap, ChevronDown, ListFilter, Activity } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { Footer } from './Footer';
 
 export function Dashboard() {
   const { tasks, logs, sleepMetrics, simulateMedLoop, dismissMedLoop, toggleSleepTracking, isTrackingSleep, logAction } = useAppStore();
@@ -72,33 +73,58 @@ export function Dashboard() {
     ];
   }, [logs]);
 
+  // Calculate dynamic widget data
+  const widgetStats = useMemo(() => {
+    const morningTasks = tasks.filter(t => t.task.toLowerCase().includes('morning'));
+    const eveningTasks = tasks.filter(t => t.task.toLowerCase().includes('evening'));
+    const examTask = tasks.find(t => t.task.toLowerCase().includes('exam'));
+    
+    let daysToExam = 12; // Static fallback
+    if (examTask && examTask.date) {
+      const examDate = new Date(examTask.date);
+      const today = new Date();
+      const diffTime = examDate.getTime() - today.getTime();
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      if (diffDays > 0) daysToExam = diffDays;
+    }
+
+    const morningDone = morningTasks.length > 0 && morningTasks.every(t => t.status === 'Done');
+    const eveningDone = eveningTasks.length > 0 && eveningTasks.every(t => t.status === 'Done');
+
+    return {
+      daysToExam,
+      morningDone,
+      eveningDone
+    };
+  }, [tasks]);
+
   return (
     <div className="flex-1 overflow-y-auto bg-gray-50 dark:bg-slate-900 px-6 py-4 pb-28 font-[-apple-system,BlinkMacSystemFont,'Segoe_UI',Roboto,Helvetica,Arial,sans-serif] transition-colors">
 
-      {/* Flutter Faux-Widget Mockup */}
+      {/* Flutter Home Widget (Mock) */}
       <div className="mb-6 flex flex-col items-center">
-        <span className="text-[10px] uppercase font-bold text-gray-400 tracking-widest mb-2">Flutter Home Widget (Mock)</span>
-        <div className="bg-gray-900 rounded-[32px] w-full max-w-[260px] aspect-square p-6 text-left flex flex-col justify-between shadow-2xl relative overflow-hidden">
+        <span className="text-[10px] uppercase font-bold text-gray-400 tracking-widest mb-2">Flutter Home Widget (Live Mock)</span>
+        <div className="bg-gray-900 rounded-[32px] w-full max-w-[260px] aspect-square p-6 text-left flex flex-col justify-between shadow-2xl relative overflow-hidden ring-1 ring-white/10">
           <div className="absolute -right-6 -top-6 w-32 h-32 bg-white/5 rounded-full blur-3xl"></div>
           <div>
             <div className="flex items-center gap-2 mb-2 opacity-90">
               <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
               <span className="text-white text-xs font-semibold uppercase tracking-wider">LifeOS</span>
             </div>
-            <p className="text-white font-medium text-base leading-tight">Exam in 12 days.</p>
+            <p className="text-white font-medium text-base leading-tight">Exam in {widgetStats.daysToExam} days.</p>
           </div>
           <div className="space-y-3">
             <div className="flex justify-between items-center text-sm">
               <span className="text-gray-400 font-medium">Morning</span>
-              <span className="text-emerald-400 text-xs">✅</span>
+              <span className="text-xs">{widgetStats.morningDone ? '✅' : '⏳'}</span>
             </div>
             <div className="flex justify-between items-center text-sm">
               <span className="text-gray-400 font-medium">Evening</span>
-              <span className="text-orange-400 text-xs">⏳</span>
+              <span className="text-xs">{widgetStats.eveningDone ? '✅' : '⏳'}</span>
             </div>
             <button 
-              onClick={() => logAction('med-loop', 'Done', 'Acknowledged directly from Native Widget', 1)}
-              className="w-full bg-white/10 hover:bg-white/20 active:bg-white/30 text-white text-sm font-semibold py-3 rounded-2xl mt-2 transition-colors backdrop-blur-md"
+              onClick={() => logAction('widget-action', 'Done', 'Marked Taken directly from Home Widget', 1)}
+              className="w-full bg-white/10 hover:bg-white/20 active:bg-white/30 text-white text-sm font-semibold py-3 rounded-2xl mt-2 transition-colors backdrop-blur-md border border-white/5"
             >
               Mark Taken
             </button>
@@ -188,9 +214,9 @@ export function Dashboard() {
           <Activity className="h-5 w-5 text-gray-900 dark:text-slate-100" />
           <h3 className="font-semibold text-gray-900 dark:text-slate-100 mt-0.5 tracking-tight">Daily Log Analytics</h3>
         </div>
-        <div className="h-48 w-full">
+        <div className="h-[200px] w-full relative">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={analyticsData} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+            <BarChart data={analyticsData} margin={{ top: 0, right: 0, left: 10, bottom: 0 }}>
               <Tooltip 
                 cursor={{ fill: 'rgba(0,0,0,0.05)' }} 
                 contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
@@ -208,6 +234,8 @@ export function Dashboard() {
           {logs.length === 0 ? "Showing sample data. Start completing tasks!" : `Based on ${logs.length} logged actions.`}
         </p>
       </div>
+
+      {/* AI Memory & Data Query Assistant */}
 
       {/* Structured Tasks */}
       <ChatInput />
@@ -311,7 +339,7 @@ export function Dashboard() {
       </div>
 
       {/* Pattern Learning Widget */}
-      {learningSuggestion && (
+      {learningSuggestion && !learningSuggestion.includes('Error') && (
         <div className="bg-white dark:bg-slate-800 rounded-3xl shadow-[0_2px_8px_rgba(0,0,0,0.04)] border border-gray-100 dark:border-slate-700 flex flex-col p-6 mt-6 transition-colors">
           <div className="flex items-center gap-2 mb-3">
             <Brain className="w-5 h-5 text-gray-900 dark:text-slate-100" />
@@ -321,7 +349,14 @@ export function Dashboard() {
         </div>
       )}
 
+      {learningSuggestion.includes('429') && (
+        <div className="bg-orange-50 dark:bg-orange-900/20 rounded-3xl border border-orange-100 dark:border-orange-900/50 p-6 mt-6 transition-colors">
+          <p className="text-xs text-orange-600 dark:text-orange-400 font-medium">AI Quota Exceeded. Please try again later for smart insights.</p>
+        </div>
+      )}
+
       {/* Confirmation Dialog Overlay */}
+      <Footer />
       <AnimatePresence>
         {actionToConfirm && (
           <motion.div 

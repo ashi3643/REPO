@@ -61,3 +61,13 @@ export async function getTasks(): Promise<Task[]> {
   // Ensure numeric ids are formatted correctly if expecting strings/numbers
   return tasks;
 }
+
+export async function addAIFeedback(feedback: { query: string; response: string; feedback: number }) {
+  const res = await fetch('/api/ai-feedback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(feedback)
+  });
+  if (!res.ok) throw new Error('Failed to record AI feedback');
+  return res.json();
+}

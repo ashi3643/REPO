@@ -7,7 +7,7 @@ import { AppProvider, useAppStore } from '../state/Store';
 
 function ShellContent() {
   const [tab, setTab] = useState<'dashboard' | 'setup'>('dashboard');
-  const { error, isDarkMode, toggleDarkMode } = useAppStore();
+  const { error, warning, isDarkMode, toggleDarkMode } = useAppStore();
 
   return (
     <div className={`flex h-screen w-full flex-col bg-gray-50 dark:bg-slate-900 text-gray-900 dark:text-slate-100 font-[-apple-system,BlinkMacSystemFont,'Segoe_UI',Roboto,Helvetica,Arial,sans-serif] sm:mx-auto sm:max-w-md sm:border-x sm:border-gray-200 dark:sm:border-slate-800 overflow-hidden`}>
@@ -25,6 +25,12 @@ function ShellContent() {
       {error && (
         <div className="bg-red-50 dark:bg-red-900/30 p-2 text-center text-xs font-semibold text-red-600 dark:text-red-400 border-b border-red-100 dark:border-red-900/50">
           {error}
+        </div>
+      )}
+
+      {warning && !error && (
+        <div className="bg-orange-50 dark:bg-orange-900/30 p-2 text-center text-xs font-semibold text-orange-600 dark:text-orange-400 border-b border-orange-100 dark:border-orange-900/50">
+          {warning}
         </div>
       )}
 

@@ -21,10 +21,10 @@ export async function sendLocalNotification(title: string, body: string) {
         const registration = await navigator.serviceWorker.ready;
         await registration.showNotification(title, {
           body,
-          icon: 'https://api.dicebear.com/7.x/avataaars/svg?seed=LifeOS&backgroundColor=b6e3f4',
+          icon: '/favicon.svg',
           vibrate: [200, 100, 200, 100, 200],
           requireInteraction: true,
-        });
+        } as any);
       } else {
         new Notification(title, { body });
       }
