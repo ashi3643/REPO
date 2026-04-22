@@ -1,0 +1,6 @@
+{
+  "name": "LifeOS Adaptive Assistant",
+  "description": "A web-based simulation of a high-intervention personal assistant. Includes escalating meds alarms, simulated sleep tracking, and Gemini task extraction.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
